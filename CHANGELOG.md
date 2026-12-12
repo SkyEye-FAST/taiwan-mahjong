@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-12
+
 ### Changed
 
 - Compute shanten and all improving tile kinds in a single search for each discard.
@@ -29,6 +31,7 @@
 
 [The 0.1.0 RULES.md ledger](https://github.com/SkyEye-FAST/taiwan-mahjong/blob/0.1.0/RULES.md) freezes the current scoring definitions, exclusions, interpretations and supported structural forms. This release changes packaging and validation without expanding algorithms or changing rule semantics or public call shapes.
 
-[Unreleased]: https://github.com/SkyEye-FAST/taiwan-mahjong/compare/0.2.0...HEAD
+[Unreleased]: https://github.com/SkyEye-FAST/taiwan-mahjong/compare/0.2.1...HEAD
+[0.2.1]: https://github.com/SkyEye-FAST/taiwan-mahjong/compare/0.2.0...0.2.1
 [0.2.0]: https://github.com/SkyEye-FAST/taiwan-mahjong/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/SkyEye-FAST/taiwan-mahjong/releases/tag/0.1.0

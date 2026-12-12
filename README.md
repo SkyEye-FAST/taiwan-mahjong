@@ -5,7 +5,7 @@ and tai scoring. It contains no Minecraft types, match state machine, networking
 persistence, UI, dealer progression or payment execution.
 
 Source: [SkyEye-FAST/taiwan-mahjong](https://github.com/SkyEye-FAST/taiwan-mahjong).
-Maven coordinate: `top.skyeyefast:taiwan-mahjong:0.2.0`.
+Maven coordinate: `top.skyeyefast:taiwan-mahjong:0.2.1`.
 MChjong can pin this repository as a Git submodule for composite source development;
 the published library resolves independently from its Maven coordinate.
 This repository builds independently:
@@ -24,7 +24,7 @@ for four-meld remainders, not a scoring source or production dependency.
 
 ```kotlin
 repositories { mavenCentral() }
-dependencies { implementation("top.skyeyefast:taiwan-mahjong:0.2.0") }
+dependencies { implementation("top.skyeyefast:taiwan-mahjong:0.2.1") }
 ```
 
 The public API is the Kotlin-public declarations in `top.skyeyefast.taiwan`,
