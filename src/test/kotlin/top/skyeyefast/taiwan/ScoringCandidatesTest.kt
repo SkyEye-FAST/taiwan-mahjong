@@ -34,6 +34,14 @@ class ScoringCandidatesTest {
         assertFailsWith<UnsupportedOperationException> { (best.awards as MutableList).clear() }
     }
 
+    @Test fun sameStartTripletAndSequenceHaveOneOrderButTwoWinningPlacements() {
+        val complete = tiles("111123m123p123s11155z")
+        val pairWait = Hand(complete.dropLast(1))
+        assertEquals(-1, TaiwanScoring.candidates(pairWait, 31, context, profile).single().winningGroup)
+        val sharedKind = Hand(complete.drop(1))
+        assertEquals(listOf(0, 1), TaiwanScoring.candidates(sharedKind, 0, context, profile).map { it.winningGroup })
+    }
+
     @Test fun zeroTaiWinningShapesRemainCandidatesAndInvalidInputsStillFail() {
         val disabled = TaiwanScoringProfile("ZERO", profile.values.mapValues { 0 }, profile.exclusions, profile.sources,
             profile.flowers, profile.flowerSets, profile.pinfu, profile.replacements)

@@ -5,6 +5,11 @@
 ### Changed
 
 - Compute shanten and all improving tile kinds in a single search for each discard.
+- Skip wait enumeration when the supplied tile does not complete the hand.
+
+### Fixed
+
+- Report a triplet and a sequence starting at the same tile kind in a single order while retaining both winning placements.
 
 ## [0.2.0] - 2026-10-11
 

@@ -13,7 +13,8 @@ object TaiwanMahjong {
                 result += WinningShape(pair, groups)
                 return
             }
-            if (c[first] >= 3) {
+            // A triplet and a sequence starting at the same kind have only one order.
+            if (c[first] >= 3 && groups.lastOrNull()?.kind != first) {
                 c[first] -= 3
                 groups += Group(GroupType.TRIPLET, first)
                 visit(pair, groups)

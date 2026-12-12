@@ -22,10 +22,11 @@ object TaiwanScoring {
         hand.requireSize(16)
         require(profile.flowers != FlowerPolicy.NONE || context.flowers.isEmpty())
         require(context.opening == OpeningWin.NONE || hand.melds.isEmpty())
-        val complete = hand.withTile(winningKind)
+        val shapes = TaiwanMahjong.winningShapes(hand.withTile(winningKind))
+        if (shapes.isEmpty()) return emptyList()
         val waits = TaiwanMahjong.waitingTiles(hand)
         val candidates = ArrayList<TaiwanScore>()
-        for (shape in TaiwanMahjong.winningShapes(complete)) {
+        for (shape in shapes) {
             val positions = shape.groups.indices.filter { winningKind in shape.groups[it].tiles }.toMutableList()
             if (shape.pair == winningKind) positions.add(0, -1)
             for (position in positions) candidates += evaluate(hand, shape, position, context, profile, waits.size, flowerWin)
