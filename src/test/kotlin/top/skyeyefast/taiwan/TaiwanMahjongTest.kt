@@ -71,6 +71,27 @@ class TaiwanMahjongTest {
         assertFailsWith<IllegalArgumentException> { Hand(List(14) { it }) }
     }
 
+    @Test fun improvingKindsMatchIndividualDrawsWithFixedMeldsAndVisibleTiles() {
+        val random = Random(1706)
+        val melds = listOf(Group(GroupType.CONCEALED_KONG, 0), Group(GroupType.SEQUENCE, 1),
+            Group(GroupType.SEQUENCE, 9), Group(GroupType.TRIPLET, 30), Group(GroupType.SEQUENCE, 23))
+        for (fixed in 0..5) {
+            val declared = melds.take(fixed)
+            val pool = (0..33).flatMap { kind -> List(4) { kind } }.toMutableList()
+            declared.flatMap { it.tiles }.forEach { pool.remove(it) }
+            repeat(6) {
+                pool.shuffle(random)
+                val hand = Hand(pool.take(16 - fixed * 3), declared)
+                val visible = pool.takeLast(24)
+                val remaining = pool.drop(hand.concealed.size).dropLast(visible.size)
+                val distance = TaiwanMahjong.shanten(hand)
+                val expected = remaining.distinct().sorted().filter { TaiwanMahjong.shanten(hand.withTile(it)) < distance }
+                    .map { kind -> EffectiveTile(kind, remaining.count { it == kind }) }
+                assertEquals(expected, TaiwanMahjong.analyze(hand, visible).effectiveTiles)
+            }
+        }
+    }
+
     @Test fun randomizedFourMeldRemainderMatchesMatureRegularOracle() {
         val random = Random(1705)
         val pool = (0..33).filter { it != 27 }.flatMap { k -> List(4) { k } }

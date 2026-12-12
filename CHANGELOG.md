@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Compute shanten and all improving tile kinds in a single search for each discard.
+
 ## [0.2.0] - 2026-10-11
 
 ### Added

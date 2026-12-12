@@ -38,7 +38,7 @@ object TaiwanMahjong {
 
     /** Exact minimum missing tiles minus one, respecting copies committed to fixed melds. */
     @JvmStatic
-    fun shanten(hand: Hand): Int = Distance.calculate(counts(hand.concealed), hand.fixedCounts(), 5 - hand.melds.size)
+    fun shanten(hand: Hand): Int = Distance.calculate(hand).shanten
 
     @JvmStatic
     fun waitingTiles(hand: Hand): Set<Int> {
@@ -55,10 +55,10 @@ object TaiwanMahjong {
     fun analyze(hand: Hand, visibleTiles: List<Int> = emptyList()): HandAnalysis {
         hand.requireSize(16)
         val known = counts(hand.concealed + hand.melds.flatMap { it.tiles } + visibleTiles)
-        val distance = shanten(hand)
-        val effective = (0..33).filter { known[it] < 4 && shanten(hand.withTile(it)) < distance }
+        val distance = Distance.calculate(hand)
+        val effective = (0..33).filter { known[it] < 4 && distance.improvesWith(it) }
             .map { EffectiveTile(it, 4 - known[it]) }
-        return HandAnalysis(distance, effective)
+        return HandAnalysis(distance.shanten, effective)
     }
 
     @JvmStatic
@@ -74,47 +74,76 @@ object TaiwanMahjong {
 }
 
 /** Rank DP over complete target shapes, not incomplete fragments that may need a fifth copy. */
-internal object Distance {
-    private const val INF = 100
-    // carry: tiles owed at this rank; next: tiles already owed at the following rank.
-    // One sequence started at r produces (1,1) at r+1, (1,0) at r+2, then (0,0).
-    private data class State(val carry: Int, val next: Int, val groups: Int, val pairs: Int)
+private class Distance(val shanten: Int, private val improving: Long) {
+    fun improvesWith(kind: Int): Boolean = improving and (1L shl kind) != 0L
 
-    fun calculate(concealed: IntArray, fixed: IntArray, needed: Int): Int {
-        var combined = Array(needed + 1) { IntArray(2) { INF } }
-        combined[0][0] = 0
-        for (suit in 0..3) {
-            var states = mapOf(State(0, 0, 0, 0) to 0)
-            val length = if (suit == 3) 7 else 9
-            for (rank in 0 until length) {
-                val kind = suit * 9 + rank
-                val updated = HashMap<State, Int>()
-                for ((state, cost) in states) {
-                    val maxSequences = if (suit < 3 && rank <= 6) minOf(4, needed - state.groups) else 0
-                    for (sequences in 0..maxSequences) for (triplet in 0..1) for (pair in 0..1) {
-                        val groups = state.groups + sequences + triplet
-                        val pairs = state.pairs + pair
-                        val target = state.carry + sequences + 3 * triplet + 2 * pair
-                        if (groups > needed || pairs > 1 || target > 4 - fixed[kind]) continue
-                        val next = State(state.next + sequences, sequences, groups, pairs)
-                        val value = cost + maxOf(0, target - concealed[kind])
-                        if (value < (updated[next] ?: INF)) updated[next] = value
-                    }
-                }
-                states = updated
-            }
-            val next = Array(needed + 1) { IntArray(2) { INF } }
-            for (g in 0..needed) for (p in 0..1) {
-                for ((state, value) in states) {
-                    if (state.carry != 0 || state.next != 0 || g + state.groups > needed || p + state.pairs > 1) continue
-                    val ng = g + state.groups
-                    val np = p + state.pairs
-                    next[ng][np] = minOf(next[ng][np], combined[g][p] + value)
+    // Sequences already started owe copies at this rank and the next one.
+    private data class State(val carry: Int, val next: Int, val groups: Int, val pairs: Int)
+    private class Step(val from: Int, val to: Int, val copies: Int)
+
+    // The legal transitions depend only on the number of fixed melds and the rank.
+    // The last two ranks cannot start sequences, so no debt crosses a suit boundary.
+    private class Plan(needed: Int) {
+        private var states = listOf(State(0, 0, 0, 0))
+        var size = 1
+            private set
+        val steps = Array(34) { kind ->
+            val result = ArrayList<Step>()
+            val ids = linkedMapOf<State, Int>()
+            for ((from, state) in states.withIndex()) {
+                val limit = if (kind < 27 && kind % 9 <= 6) needed - state.groups else 0
+                for (sequences in 0..limit) for (triplet in 0..1) for (pair in 0..1) {
+                    val groups = state.groups + sequences + triplet
+                    val pairs = state.pairs + pair
+                    val copies = state.carry + sequences + 3 * triplet + 2 * pair
+                    if (groups > needed || pairs > 1 || copies > 4) continue
+                    val target = State(state.next + sequences, sequences, groups, pairs)
+                    result += Step(from, ids.getOrPut(target) { ids.size }, copies)
                 }
             }
-            combined = next
+            states = ids.keys.toList()
+            size = maxOf(size, states.size)
+            result.toTypedArray()
         }
-        check(combined[needed][1] < INF)
-        return combined[needed][1] - 1
+        val finish = states.indexOf(State(0, 0, needed, 1))
+    }
+
+    companion object {
+        private val plans = Array(6, ::Plan)
+        private const val INF = 100
+
+        fun calculate(hand: Hand): Distance {
+            val concealed = counts(hand.concealed)
+            val fixed = hand.fixedCounts()
+            val plan = plans[5 - hand.melds.size]
+            var costs = IntArray(plan.size) { INF }
+            var needs = LongArray(plan.size)
+            var nextCosts = IntArray(plan.size)
+            var nextNeeds = LongArray(plan.size)
+            costs[0] = 0
+            for (kind in concealed.indices) {
+                nextCosts.fill(INF)
+                for (step in plan.steps[kind]) {
+                    val cost = costs[step.from]
+                    if (cost == INF || step.copies > 4 - fixed[kind]) continue
+                    val missing = maxOf(0, step.copies - concealed[kind])
+                    val total = cost + missing
+                    val best = nextCosts[step.to]
+                    if (total > best) continue
+                    // A draw improves the minimum iff some optimal target lacks that kind.
+                    val mask = needs[step.from] or (if (missing > 0) 1L shl kind else 0L)
+                    nextNeeds[step.to] = if (total == best) nextNeeds[step.to] or mask else mask
+                    nextCosts[step.to] = total
+                }
+                val oldCosts = costs
+                costs = nextCosts
+                nextCosts = oldCosts
+                val oldNeeds = needs
+                needs = nextNeeds
+                nextNeeds = oldNeeds
+            }
+            check(costs[plan.finish] < INF)
+            return Distance(costs[plan.finish] - 1, needs[plan.finish])
+        }
     }
 }
